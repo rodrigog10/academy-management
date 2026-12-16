@@ -11,11 +11,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -41,15 +45,15 @@ class StudentControllerTest {
 
         Long existingId = 1L;
 
-        StudentResponseDTO responseDTO = new StudentResponseDTO();
-        responseDTO.setId(existingId);
-        responseDTO.setName("José Rodrigo");
-        responseDTO.setEmail("jose@gmail.com");
-        responseDTO.setCpf("38932843031");
-        responseDTO.setBirthDate(LocalDate.of(2000, 5, 15));
-        responseDTO.setCreatedAt(LocalDateTime.of(2026, 12, 10, 10, 0));
+        StudentResponseDTO studentResponseDTO = new StudentResponseDTO();
+        studentResponseDTO.setId(existingId);
+        studentResponseDTO.setName("José Rodrigo");
+        studentResponseDTO.setEmail("jose@gmail.com");
+        studentResponseDTO.setCpf("94159870066");
+        studentResponseDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+        studentResponseDTO.setCreatedAt(LocalDateTime.of(2026, 12, 10, 10, 0));
 
-        when(studentService.findById(existingId)).thenReturn(responseDTO);
+        when(studentService.findById(existingId)).thenReturn(studentResponseDTO);
 
         mockMvc.perform(get("/students/{id}", existingId)
                         .accept(MediaType.APPLICATION_JSON))
@@ -82,6 +86,36 @@ class StudentControllerTest {
                 .andExpect(jsonPath("$.timestamp").exists());
 
         verify(studentService).findById(nonExistentId);
+    }
+
+
+    @Test
+    @DisplayName("GET /students deve retornar 200 OK e uma página de alunos")
+    void findAll_ShouldReturnOkAndPageOfStudents() throws Exception {
+
+        Long existingId = 1L;
+
+        StudentResponseDTO studentResponseDTO = new StudentResponseDTO();
+        studentResponseDTO.setId(existingId);
+        studentResponseDTO.setName("José Rodrigo");
+        studentResponseDTO.setEmail("jose@gmail.com");
+        studentResponseDTO.setCpf("94159870066");
+        studentResponseDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+        studentResponseDTO.setCreatedAt(LocalDateTime.of(2026, 12, 10, 10, 0));
+
+        Page<StudentResponseDTO> studentPage = new PageImpl<>(List.of(studentResponseDTO));
+
+        when(studentService.findAll(any(Pageable.class))).thenReturn(studentPage);
+
+        mockMvc.perform(get("/students")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(existingId))
+                .andExpect(jsonPath("$.content[0].name").value("José Rodrigo"))
+                .andExpect(jsonPath("$.content[0].email").value("jose@gmail.com"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        verify(studentService).findAll(any(Pageable.class));
     }
 
     @Test
