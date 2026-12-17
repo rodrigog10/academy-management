@@ -11,9 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.*;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -22,8 +20,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(StudentController.class)
@@ -62,7 +59,7 @@ class StudentControllerTest {
                 .andExpect(jsonPath("$.id").value(existingId))
                 .andExpect(jsonPath("$.name").value("José Rodrigo"))
                 .andExpect(jsonPath("$.email").value("jose@gmail.com"))
-                .andExpect(jsonPath("$.cpf").value("38932843031"))
+                .andExpect(jsonPath("$.cpf").value("94159870066"))
                 .andExpect(jsonPath("$.birthDate").value("2000-05-15"))
                 .andExpect(jsonPath("$.createdAt").value("2026-12-10T10:00:00"));
 
@@ -82,12 +79,11 @@ class StudentControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.message").isNotEmpty())
                 .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.path").value("/students/99"))
+                .andExpect(jsonPath("$.path").value("/students/" + nonExistentId))
                 .andExpect(jsonPath("$.timestamp").exists());
 
         verify(studentService).findById(nonExistentId);
     }
-
 
     @Test
     @DisplayName("GET /students deve retornar 200 OK e uma página de alunos")
@@ -103,19 +99,25 @@ class StudentControllerTest {
         studentResponseDTO.setBirthDate(LocalDate.of(2000, 5, 15));
         studentResponseDTO.setCreatedAt(LocalDateTime.of(2026, 12, 10, 10, 0));
 
-        Page<StudentResponseDTO> studentPage = new PageImpl<>(List.of(studentResponseDTO));
 
-        when(studentService.findAll(any(Pageable.class))).thenReturn(studentPage);
+        Pageable pageable = PageRequest.of(0, 10,  Sort.by("name"));
+        Page<StudentResponseDTO> studentPage =
+                new PageImpl<>(List.of(studentResponseDTO), pageable, 1);
 
-        mockMvc.perform(get("/students")
-                        .accept(MediaType.APPLICATION_JSON))
+        when(studentService.findAll(pageable)).thenReturn(studentPage);
+
+
+        mockMvc.perform(get("/students"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].id").value(existingId))
-                .andExpect(jsonPath("$.content[0].name").value("José Rodrigo"))
-                .andExpect(jsonPath("$.content[0].email").value("jose@gmail.com"))
-                .andExpect(jsonPath("$.totalElements").value(1));
+                .andExpect(jsonPath("$.content[0].name").value(studentResponseDTO.getName()))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.number").value(0))
+                .andExpect(jsonPath("$.content[0].birthDate").value("2000-05-15"))
+                .andExpect(jsonPath("$.content[0].createdAt").value("2026-12-10T10:00:00"));
 
-        verify(studentService).findAll(any(Pageable.class));
+        verify(studentService).findAll(pageable);
+
     }
 
     @Test
@@ -193,7 +195,8 @@ class StudentControllerTest {
 
         when(studentService.create(studentRequestDTO)).thenThrow(new BusinessRuleException(errorMessage));
 
-        mockMvc.perform(post("/students").contentType(MediaType.APPLICATION_JSON).content(jsonRequest))
+        mockMvc.perform(post("/students")
+                        .contentType(MediaType.APPLICATION_JSON).content(jsonRequest))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -202,6 +205,40 @@ class StudentControllerTest {
                 .andExpect(jsonPath("$.timestamp").isNotEmpty());
 
             verify(studentService).create(studentRequestDTO);
+    }
+
+
+    @Test
+    @DisplayName("DELETE /students/{id} deve retornar 204 No Content")
+    void delete_ShouldReturnNoContent_WhenIdExists() throws Exception {
+
+        Long existingId = 1L;
+        doNothing().when(studentService).delete(existingId);
+
+        mockMvc.perform(delete("/students/{id}", existingId)).andExpect(status().isNoContent()).andExpect(content().string(""));
+
+
+        verify(studentService).delete(existingId);
+
+    }
+
+    @Test
+    @DisplayName("DELETE /students/{id} deve retornar 404 Not Found quando o ID não existir")
+    void delete_ShouldReturnNotFound_WhenIdDoesNotExist() throws Exception {
+
+        Long nonExistingId = 99L;
+
+        String errorMessage = "Student not found with Id " + nonExistingId + ".";
+
+        doThrow(new ResourceNotFoundException(errorMessage)).when(studentService).delete(nonExistingId);
+
+        mockMvc.perform(delete("/students/{id}", nonExistingId))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.message").value(errorMessage))
+                .andExpect(jsonPath("$.path").value("/students/" + nonExistingId)).andExpect(jsonPath("$.timestamp").isNotEmpty());
+
+        verify(studentService).delete(nonExistingId);
     }
 
 }
