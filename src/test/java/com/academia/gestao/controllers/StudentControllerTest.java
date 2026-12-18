@@ -42,13 +42,8 @@ class StudentControllerTest {
 
         Long existingId = 1L;
 
-        StudentResponseDTO studentResponseDTO = new StudentResponseDTO();
+        StudentResponseDTO studentResponseDTO = createStudentResponse();
         studentResponseDTO.setId(existingId);
-        studentResponseDTO.setName("José Rodrigo");
-        studentResponseDTO.setEmail("jose@gmail.com");
-        studentResponseDTO.setCpf("94159870066");
-        studentResponseDTO.setBirthDate(LocalDate.of(2000, 5, 15));
-        studentResponseDTO.setCreatedAt(LocalDateTime.of(2026, 12, 10, 10, 0));
 
         when(studentService.findById(existingId)).thenReturn(studentResponseDTO);
 
@@ -91,14 +86,8 @@ class StudentControllerTest {
 
         Long existingId = 1L;
 
-        StudentResponseDTO studentResponseDTO = new StudentResponseDTO();
+        StudentResponseDTO studentResponseDTO = createStudentResponse();
         studentResponseDTO.setId(existingId);
-        studentResponseDTO.setName("José Rodrigo");
-        studentResponseDTO.setEmail("jose@gmail.com");
-        studentResponseDTO.setCpf("94159870066");
-        studentResponseDTO.setBirthDate(LocalDate.of(2000, 5, 15));
-        studentResponseDTO.setCreatedAt(LocalDateTime.of(2026, 12, 10, 10, 0));
-
 
         Pageable pageable = PageRequest.of(0, 10,  Sort.by("name"));
         Page<StudentResponseDTO> studentPage =
@@ -124,21 +113,13 @@ class StudentControllerTest {
     @DisplayName("POST /students deve retornar 201 Created e o JSON do aluno quando os dados forem válidos")
     void create_ShouldReturnCreatedAndStudentJson_WhenDataIsValid() throws Exception {
 
-        StudentRequestDTO studentRequestDTO = new StudentRequestDTO();
-        studentRequestDTO.setName("José Rodrigo");
-        studentRequestDTO.setEmail("jose@gmail.com");
-        studentRequestDTO.setCpf("94159870066");
-        studentRequestDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+        Long existingId = 1L;
+        StudentRequestDTO studentRequestDTO = createStudentRequest();
 
         String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
 
-        StudentResponseDTO studentResponseDTO = new StudentResponseDTO();
-        studentResponseDTO.setId(1L);
-        studentResponseDTO.setName("José Rodrigo");
-        studentResponseDTO.setEmail("jose@gmail.com");
-        studentResponseDTO.setCpf("94159870066");
-        studentResponseDTO.setBirthDate(LocalDate.of(2000, 5, 15));
-        studentResponseDTO.setCreatedAt(LocalDateTime.of(2026, 12, 10, 10, 0));
+        StudentResponseDTO studentResponseDTO = createStudentResponse();
+        studentResponseDTO.setId(existingId);
 
         when(studentService.create(studentRequestDTO)).thenReturn(studentResponseDTO);
 
@@ -159,8 +140,8 @@ class StudentControllerTest {
     @Test
     @DisplayName("POST /students deve retornar 422 Unprocessable Entity quando os dados forem inválidos")
     void create_ShouldReturnUnprocessableEntity_WhenDataIsInvalid() throws Exception {
-        StudentRequestDTO studentRequestDTO = new StudentRequestDTO();
 
+        StudentRequestDTO studentRequestDTO = new StudentRequestDTO();
         studentRequestDTO.setName("José Rodrigo");
         studentRequestDTO.setEmail("josegmail.com");
         studentRequestDTO.setCpf("");
@@ -171,8 +152,8 @@ class StudentControllerTest {
         mockMvc.perform(post("/students")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonRequest))
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(422))
                 .andExpect(jsonPath("$.message").isNotEmpty())
                 .andExpect(jsonPath("$.path").value("/students"))
@@ -181,14 +162,12 @@ class StudentControllerTest {
         verifyNoInteractions(studentService);
     }
 
+
     @Test
     @DisplayName("POST /students deve retornar 400 Bad Request quando uma regra de negócio for violada")
     void create_ShouldReturnBadRequest_WhenBusinessRuleIsViolated() throws Exception {
-        StudentRequestDTO studentRequestDTO = new StudentRequestDTO();
-        studentRequestDTO.setName("José Rodrigo");
-        studentRequestDTO.setEmail("jose@gmail.com");
-        studentRequestDTO.setCpf("94159870066");
-        studentRequestDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+
+        StudentRequestDTO studentRequestDTO = createStudentRequest();
 
         String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
         String errorMessage = "Student already registered with CPF: " + studentRequestDTO.getCpf();
@@ -197,8 +176,8 @@ class StudentControllerTest {
 
         mockMvc.perform(post("/students")
                         .contentType(MediaType.APPLICATION_JSON).content(jsonRequest))
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value(errorMessage))
                 .andExpect(jsonPath("$.path").value("/students"))
@@ -222,6 +201,7 @@ class StudentControllerTest {
 
     }
 
+
     @Test
     @DisplayName("DELETE /students/{id} deve retornar 404 Not Found quando o ID não existir")
     void delete_ShouldReturnNotFound_WhenIdDoesNotExist() throws Exception {
@@ -234,6 +214,7 @@ class StudentControllerTest {
 
         mockMvc.perform(delete("/students/{id}", nonExistingId))
                 .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.message").value(errorMessage))
                 .andExpect(jsonPath("$.path").value("/students/" + nonExistingId)).andExpect(jsonPath("$.timestamp").isNotEmpty());
@@ -241,4 +222,136 @@ class StudentControllerTest {
         verify(studentService).delete(nonExistingId);
     }
 
+
+    @Test
+    @DisplayName("PUT /students/{id} deve retornar 200 Ok quando os dados forem corretos.")
+    void update_ShouldReturnOk_WhenDataIsValid() throws Exception {
+
+        Long existingId = 1L;
+
+        StudentRequestDTO studentRequestDTO = createStudentRequest();
+
+        StudentResponseDTO studentResponseDTO = createStudentResponse();
+        studentResponseDTO.setId(existingId);
+
+        String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
+
+        when(studentService.update(existingId, studentRequestDTO)).thenReturn(studentResponseDTO);
+
+        mockMvc.perform(put("/students/{id}", existingId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.id").value(existingId))
+                .andExpect(jsonPath("$.name").value("José Rodrigo"))
+                .andExpect(jsonPath("$.cpf").value("94159870066"))
+                .andExpect(jsonPath("$.email").value("jose@gmail.com"))
+                .andExpect(jsonPath("$.birthDate").value("2000-05-15"))
+                .andExpect(jsonPath("$.createdAt").value("2026-12-10T10:00:00"));
+
+        verify(studentService).update(existingId, studentRequestDTO);
+    }
+
+
+    @Test
+    @DisplayName("PUT /students/{id} deve retornar 422 Unprocessable Entity quando os dados forem inválidos")
+    void update_ShouldReturnUnprocessableEntity_WhenDataIsInvalid() throws Exception {
+
+        Long existingId = 1L;
+
+        StudentRequestDTO studentRequestDTO = new StudentRequestDTO();
+        studentRequestDTO.setName("José Rodrigo");
+        studentRequestDTO.setEmail("josegmail.com");
+        studentRequestDTO.setCpf("");
+        studentRequestDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+
+        String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
+
+        mockMvc.perform(put("/students/{id}", existingId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.path").value("/students/" + existingId))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+
+        verifyNoInteractions(studentService);
+    }
+
+
+    @Test
+    @DisplayName("PUT /students/{id} deve retornar 400 Bad Request quando uma regra de negócio for violada")
+    void update_ShouldReturnBadRequest_WhenBusinessRuleIsViolated() throws Exception {
+
+        Long existingId = 1L;
+
+        StudentRequestDTO studentRequestDTO = createStudentRequest();
+
+        String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
+        String errorMessage = "Student already registered with CPF: " + studentRequestDTO.getCpf();
+
+        when(studentService.update(existingId, studentRequestDTO)).thenThrow(new BusinessRuleException(errorMessage));
+
+        mockMvc.perform(put("/students/{id}", existingId).contentType(MediaType.APPLICATION_JSON).content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(errorMessage))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.path").value("/students/" + existingId));
+
+        verify(studentService).update(existingId, studentRequestDTO);
+    }
+
+
+    @Test
+    @DisplayName("PUT /students/{id} deve retornar 404 Not Found quando o ID não existir")
+    void update_ShouldReturnNotFound_WhenIdDoesNotExist() throws Exception {
+
+        Long existingId = 99L;
+
+        StudentRequestDTO studentRequestDTO = createStudentRequest();
+
+        String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
+        String errorMessage = "Student not found with Id " + existingId + ".";
+
+        when(studentService.update(existingId, studentRequestDTO)).thenThrow(new ResourceNotFoundException(errorMessage));
+
+        mockMvc.perform(put("/students/{id}", existingId).contentType(MediaType.APPLICATION_JSON).content(jsonRequest))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value(errorMessage))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.path").value("/students/" + existingId));
+
+        verify(studentService).update(existingId, studentRequestDTO);
+    }
+
+
+    // private helpers
+
+    private StudentRequestDTO createStudentRequest () {
+        StudentRequestDTO studentRequestDTO = new StudentRequestDTO();
+        studentRequestDTO.setName("José Rodrigo");
+        studentRequestDTO.setEmail("jose@gmail.com");
+        studentRequestDTO.setCpf("94159870066");
+        studentRequestDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+        return studentRequestDTO;
+
+    }
+    private StudentResponseDTO createStudentResponse () {
+
+        StudentResponseDTO studentResponseDTO = new StudentResponseDTO();
+        studentResponseDTO.setName("José Rodrigo");
+        studentResponseDTO.setEmail("jose@gmail.com");
+        studentResponseDTO.setCpf("94159870066");
+        studentResponseDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+        studentResponseDTO.setCreatedAt(LocalDateTime.of(2026, 12, 10, 10, 0));
+
+        return studentResponseDTO;
+    }
 }
