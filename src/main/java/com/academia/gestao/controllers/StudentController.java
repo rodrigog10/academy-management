@@ -43,7 +43,6 @@ public class StudentController {
         return new ResponseEntity<>(studentCreated, HttpStatus.CREATED);
     }
 
-
     @PutMapping(path = "/{id}")
     public ResponseEntity<StudentResponseDTO> update(@PathVariable Long id, @Valid @RequestBody StudentRequestDTO studentUpdatedRequestDTO) {
 
@@ -65,6 +64,6 @@ public class StudentController {
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         studentService.delete(id);
 
-        return new ResponseEntity<>(null, HttpStatus.NO_CONTENT);
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 }
