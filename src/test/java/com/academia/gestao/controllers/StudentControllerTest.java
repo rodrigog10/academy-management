@@ -2,6 +2,7 @@ package com.academia.gestao.controllers;
 
 import com.academia.gestao.exceptions.BusinessRuleException;
 import com.academia.gestao.exceptions.ResourceNotFoundException;
+import com.academia.gestao.requests.StudentPatchRequestDTO;
 import com.academia.gestao.requests.StudentRequestDTO;
 import com.academia.gestao.responses.StudentResponseDTO;
 import com.academia.gestao.services.StudentService;
@@ -21,7 +22,10 @@ import java.util.List;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.hamcrest.Matchers.containsString;
+
 
 @WebMvcTest(StudentController.class)
 
@@ -45,7 +49,8 @@ class StudentControllerTest {
         StudentResponseDTO studentResponseDTO = createStudentResponse();
         studentResponseDTO.setId(existingId);
 
-        when(studentService.findById(existingId)).thenReturn(studentResponseDTO);
+        when(studentService.findById(existingId))
+                .thenReturn(studentResponseDTO);
 
         mockMvc.perform(get("/students/{id}", existingId)
                         .accept(MediaType.APPLICATION_JSON))
@@ -66,16 +71,19 @@ class StudentControllerTest {
     void findById_ShouldReturnNotFound_WhenIdDoesNotExist() throws Exception {
 
         Long nonExistentId = 99L;
+        String errorMessage = "Student not found with Id " + nonExistentId + ".";
 
-        when(studentService.findById(nonExistentId)).thenThrow(new ResourceNotFoundException("Student not found with Id " + nonExistentId + "."));
+        when(studentService.findById(nonExistentId))
+                .thenThrow(new ResourceNotFoundException(errorMessage));
 
         mockMvc.perform(get("/students/{id}", nonExistentId))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.message").isNotEmpty())
                 .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Resource not found."))
+                .andExpect(jsonPath("$.message").value(errorMessage))
                 .andExpect(jsonPath("$.path").value("/students/" + nonExistentId))
-                .andExpect(jsonPath("$.timestamp").exists());
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
 
         verify(studentService).findById(nonExistentId);
     }
@@ -93,7 +101,8 @@ class StudentControllerTest {
         Page<StudentResponseDTO> studentPage =
                 new PageImpl<>(List.of(studentResponseDTO), pageable, 1);
 
-        when(studentService.findAll(pageable)).thenReturn(studentPage);
+        when(studentService.findAll(pageable))
+                .thenReturn(studentPage);
 
 
         mockMvc.perform(get("/students"))
@@ -121,7 +130,8 @@ class StudentControllerTest {
         StudentResponseDTO studentResponseDTO = createStudentResponse();
         studentResponseDTO.setId(existingId);
 
-        when(studentService.create(studentRequestDTO)).thenReturn(studentResponseDTO);
+        when(studentService.create(studentRequestDTO))
+                .thenReturn(studentResponseDTO);
 
         mockMvc.perform(post("/students")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -145,7 +155,7 @@ class StudentControllerTest {
         studentRequestDTO.setName("José Rodrigo");
         studentRequestDTO.setEmail("josegmail.com");
         studentRequestDTO.setCpf("");
-        studentRequestDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+        studentRequestDTO.setBirthDate(null);
 
         String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
 
@@ -155,7 +165,10 @@ class StudentControllerTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(422))
-                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.message").value(containsString("Enter a valid email.")))
+                .andExpect(jsonPath("$.message").value(containsString("CPF is required")))
+                .andExpect(jsonPath("$.message").value(containsString("Birth date is required")))
+                .andExpect(jsonPath("$.error").value("Invalid fields."))
                 .andExpect(jsonPath("$.path").value("/students"))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty());
 
@@ -172,13 +185,15 @@ class StudentControllerTest {
         String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
         String errorMessage = "Student already registered with CPF: " + studentRequestDTO.getCpf();
 
-        when(studentService.create(studentRequestDTO)).thenThrow(new BusinessRuleException(errorMessage));
+        when(studentService.create(studentRequestDTO))
+                .thenThrow(new BusinessRuleException(errorMessage));
 
         mockMvc.perform(post("/students")
                         .contentType(MediaType.APPLICATION_JSON).content(jsonRequest))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Business rule violation."))
                 .andExpect(jsonPath("$.message").value(errorMessage))
                 .andExpect(jsonPath("$.path").value("/students"))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty());
@@ -194,7 +209,9 @@ class StudentControllerTest {
         Long existingId = 1L;
         doNothing().when(studentService).delete(existingId);
 
-        mockMvc.perform(delete("/students/{id}", existingId)).andExpect(status().isNoContent()).andExpect(content().string(""));
+        mockMvc.perform(delete("/students/{id}", existingId))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
 
 
         verify(studentService).delete(existingId);
@@ -210,21 +227,24 @@ class StudentControllerTest {
 
         String errorMessage = "Student not found with Id " + nonExistingId + ".";
 
-        doThrow(new ResourceNotFoundException(errorMessage)).when(studentService).delete(nonExistingId);
+        doThrow(new ResourceNotFoundException(errorMessage))
+                .when(studentService).delete(nonExistingId);
 
         mockMvc.perform(delete("/students/{id}", nonExistingId))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Resource not found."))
                 .andExpect(jsonPath("$.message").value(errorMessage))
-                .andExpect(jsonPath("$.path").value("/students/" + nonExistingId)).andExpect(jsonPath("$.timestamp").isNotEmpty());
+                .andExpect(jsonPath("$.path").value("/students/" + nonExistingId))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
 
         verify(studentService).delete(nonExistingId);
     }
 
 
     @Test
-    @DisplayName("PUT /students/{id} deve retornar 200 Ok quando os dados forem corretos.")
+    @DisplayName("PUT /students/{id} deve retornar 200 Ok quando os dados estiverem corretos.")
     void update_ShouldReturnOk_WhenDataIsValid() throws Exception {
 
         Long existingId = 1L;
@@ -236,7 +256,8 @@ class StudentControllerTest {
 
         String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
 
-        when(studentService.update(existingId, studentRequestDTO)).thenReturn(studentResponseDTO);
+        when(studentService.update(existingId, studentRequestDTO))
+                .thenReturn(studentResponseDTO);
 
         mockMvc.perform(put("/students/{id}", existingId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -264,7 +285,7 @@ class StudentControllerTest {
         studentRequestDTO.setName("José Rodrigo");
         studentRequestDTO.setEmail("josegmail.com");
         studentRequestDTO.setCpf("");
-        studentRequestDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+        studentRequestDTO.setBirthDate(null);
 
         String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
 
@@ -274,7 +295,10 @@ class StudentControllerTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(422))
-                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.error").value("Invalid fields."))
+                .andExpect(jsonPath("$.message").value(containsString("Enter a valid email.")))
+                .andExpect(jsonPath("$.message").value(containsString("CPF is required")))
+                .andExpect(jsonPath("$.message").value(containsString("Birth date is required")))
                 .andExpect(jsonPath("$.path").value("/students/" + existingId))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty());
 
@@ -293,14 +317,17 @@ class StudentControllerTest {
         String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
         String errorMessage = "Student already registered with CPF: " + studentRequestDTO.getCpf();
 
-        when(studentService.update(existingId, studentRequestDTO)).thenThrow(new BusinessRuleException(errorMessage));
+        when(studentService.update(existingId, studentRequestDTO))
+                .thenThrow(new BusinessRuleException(errorMessage));
 
-        mockMvc.perform(put("/students/{id}", existingId).contentType(MediaType.APPLICATION_JSON).content(jsonRequest))
+        mockMvc.perform(put("/students/{id}", existingId)
+                        .contentType(MediaType.APPLICATION_JSON).content(jsonRequest))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Business rule violation."))
                 .andExpect(jsonPath("$.message").value(errorMessage))
-                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
                 .andExpect(jsonPath("$.path").value("/students/" + existingId));
 
         verify(studentService).update(existingId, studentRequestDTO);
@@ -318,19 +345,134 @@ class StudentControllerTest {
         String jsonRequest = objectMapper.writeValueAsString(studentRequestDTO);
         String errorMessage = "Student not found with Id " + existingId + ".";
 
-        when(studentService.update(existingId, studentRequestDTO)).thenThrow(new ResourceNotFoundException(errorMessage));
+        when(studentService.update(existingId, studentRequestDTO))
+                .thenThrow(new ResourceNotFoundException(errorMessage));
 
         mockMvc.perform(put("/students/{id}", existingId).contentType(MediaType.APPLICATION_JSON).content(jsonRequest))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Resource not found."))
                 .andExpect(jsonPath("$.message").value(errorMessage))
-                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
                 .andExpect(jsonPath("$.path").value("/students/" + existingId));
 
         verify(studentService).update(existingId, studentRequestDTO);
     }
 
+
+    @Test
+    @DisplayName("PATCH /students/{id} deve retornar 200 Ok quando os dados estiverem corretos.")
+    void partialUpdate_ShouldReturnOk_WhenDataIsValid() throws Exception {
+
+         StudentPatchRequestDTO studentPatchRequestDTO = new StudentPatchRequestDTO();
+        studentPatchRequestDTO.setEmail("jose@gmail.com");
+
+        Long existingId = 1L;
+        StudentResponseDTO studentResponseDTO = new StudentResponseDTO();
+        studentResponseDTO.setEmail("jose@gmail.com");
+        studentResponseDTO.setId(existingId);
+
+        String jsonRequest = objectMapper.writeValueAsString(studentPatchRequestDTO);
+
+        when(studentService.partialUpdate(existingId, studentPatchRequestDTO))
+                .thenReturn(studentResponseDTO);
+
+        mockMvc.perform(patch("/students/{id}", existingId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonRequest))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.id").value(existingId))
+                .andExpect(jsonPath("$.email").value("jose@gmail.com"));
+
+        verify(studentService).partialUpdate(existingId, studentPatchRequestDTO);
+    }
+
+    @Test
+    @DisplayName("PATCH /students/{id} deve retornar 422 Unprocessable Entity quando os dados forem inválidos.")
+    void partialUpdate_ShouldReturnUnprocessableEntity_WhenDataIsInvalid() throws Exception {
+
+        Long existingId = 1L;
+        StudentPatchRequestDTO studentPatchRequestDTO = new StudentPatchRequestDTO();
+        studentPatchRequestDTO.setEmail("josegmail.com");
+        studentPatchRequestDTO.setCpf("12345678901");
+
+        String jsonRequest = objectMapper.writeValueAsString(studentPatchRequestDTO);
+
+        mockMvc.perform(patch("/students/{id}", existingId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.error").value("Invalid fields."))
+                .andExpect(jsonPath("$.message").value(containsString("Enter a valid email.")))
+                .andExpect(jsonPath("$.message").value(containsString("Enter a valid CPF.")))
+                .andExpect(jsonPath("$.path").value("/students/" + existingId))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+
+        verifyNoInteractions(studentService);
+    }
+
+
+    @Test
+    @DisplayName("PATCH /students/{id} deve retornar 404 Not Found quando o estudante não for encontrado.")
+    void partialUpdate_ShouldReturnNotFound_WhenIdDoesNotExist() throws Exception {
+
+        Long existingId = 1L;
+        StudentPatchRequestDTO studentPatchRequestDTO = new StudentPatchRequestDTO();
+        studentPatchRequestDTO.setEmail("jose@gmail.com");
+
+        String jsonRequest = objectMapper.writeValueAsString(studentPatchRequestDTO);
+        String errorMessage = "Student not found with Id " + existingId + ".";
+
+        when(studentService.partialUpdate(existingId, studentPatchRequestDTO))
+                .thenThrow(new ResourceNotFoundException(errorMessage));
+
+
+        mockMvc.perform(patch("/students/{id}", existingId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Resource not found."))
+                .andExpect(jsonPath("$.message").value(errorMessage))
+                .andExpect(jsonPath("$.path").value("/students/" + existingId))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+
+        verify(studentService).partialUpdate(existingId, studentPatchRequestDTO);
+    }
+
+    @Test
+    @DisplayName("PATCH /students/{id} deve retornar 400 Bad Request quando uma regra de negócio for violada.")
+    void partialUpdate_ShouldReturnBadRequest_WhenBusinessRuleIsViolated() throws Exception {
+
+        Long existingId = 1L;
+        StudentPatchRequestDTO studentPatchRequestDTO = new StudentPatchRequestDTO();
+        studentPatchRequestDTO.setEmail("jose@gmail.com");
+        studentPatchRequestDTO.setCpf("94159870066");
+
+        String jsonRequest = objectMapper.writeValueAsString(studentPatchRequestDTO);
+        String errorMessage = "Student already registered with CPF: " + studentPatchRequestDTO.getCpf();
+
+        when(studentService.partialUpdate(existingId, studentPatchRequestDTO))
+                .thenThrow(new BusinessRuleException(errorMessage));
+
+        mockMvc.perform(patch("/students/{id}", existingId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Business rule violation."))
+                .andExpect(jsonPath("$.message").value(errorMessage))
+                .andExpect(jsonPath("$.path").value("/students/" + existingId))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+
+        verify(studentService).partialUpdate(existingId, studentPatchRequestDTO);
+    }
 
     // private helpers
 
@@ -340,6 +482,7 @@ class StudentControllerTest {
         studentRequestDTO.setEmail("jose@gmail.com");
         studentRequestDTO.setCpf("94159870066");
         studentRequestDTO.setBirthDate(LocalDate.of(2000, 5, 15));
+
         return studentRequestDTO;
 
     }
