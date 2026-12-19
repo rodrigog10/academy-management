@@ -87,6 +87,8 @@
                         <exclude>**/dto/**</exclude>
                         <exclude>**/mapper/**</exclude>
                         <exclude>**/config/**</exclude>
+                        <exclude>**/*ScalarDocsController.class</exclude>
+
                     </excludes>
                 </configuration>
                 <executions>
@@ -111,6 +113,25 @@
                         </goals>
                         <configuration>
                             <rules>
+                                <rule>
+                                    <element>PACKAGE</element>
+                                    <includes>
+                                        <include>com.academia.gestao.controllers</include>
+                                    </includes>
+                                    <limits>
+                                        <limit>
+                                            <counter>METHOD</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.80</minimum>
+                                            </limit>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.80</minimum>
+                                        </limit>
+
+                                    </limits>
+                                </rule>
                                 <rule>
                                     <element>PACKAGE</element>
                                     <includes>
