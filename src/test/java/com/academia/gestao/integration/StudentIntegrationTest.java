@@ -1,7 +1,9 @@
 package com.academia.gestao.integration;
 
+import com.academia.gestao.domain.Student;
 import com.academia.gestao.repository.StudentRepository;
 import com.academia.gestao.requests.StudentRequestDTO;
+import com.academia.gestao.responses.StandardError;
 import com.academia.gestao.responses.StudentResponseDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -21,8 +23,6 @@ import java.time.LocalDate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
-
-
 
 public class StudentIntegrationTest {
 
@@ -60,9 +60,39 @@ public class StudentIntegrationTest {
         assertTrue(studentRepository.findById(response.getBody().getId()).isPresent());
     }
 
+    @Test
+    @DisplayName("POST /students deve retornar 400 Bad Request quando o CPF já estiver cadastrado no banco de dados")
+    void create_ShouldReturnBadRequest_WhenCpfAlreadyExists() {
+        studentSaved();
+
+        StudentRequestDTO duplicateRequest = createStudentRequest();
+        duplicateRequest.setEmail("outro@gmail.com");
+
+        ResponseEntity<StandardError> response =
+                testRestTemplate.postForEntity("/students", duplicateRequest, StandardError.class);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(400, response.getBody().getStatus());
+        assertEquals("Business rule violation.", response.getBody().getError());
+        assertEquals("Student already registered with CPF: " + duplicateRequest.getCpf(), response.getBody().getMessage());
+        assertEquals("/students", response.getBody().getPath());
+
+        assertEquals(1, studentRepository.count());
+    }
+
     // private helpers
 
-    private StudentRequestDTO createStudentRequest () {
+    private Student studentSaved() {
+     Student student = new Student();
+        student.setName("José Rodrigo");
+        student.setEmail("jose@gmail.com");
+        student.setCpf("94159870066");
+        student.setBirthDate(LocalDate.of(2000, 5, 15));
+
+        return studentRepository.save(student);
+    }
+    private StudentRequestDTO createStudentRequest() {
         StudentRequestDTO studentRequestDTO = new StudentRequestDTO();
         studentRequestDTO.setName("José Rodrigo");
         studentRequestDTO.setEmail("jose@gmail.com");
