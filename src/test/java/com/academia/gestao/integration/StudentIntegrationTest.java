@@ -41,6 +41,47 @@ public class StudentIntegrationTest {
         studentRepository.deleteAll();
     }
 
+    // findById
+    @Test
+    @DisplayName("Deve retornar 200 OK e o cadastro quando o ID existir")
+    public void findById_ShouldReturnStudent_WhenIdExist(){
+
+        Student savedStudent = studentSaved();
+        Long studentId = savedStudent.getId();
+
+        ResponseEntity<StudentResponseDTO> response = testRestTemplate.getForEntity("/students/{id}", StudentResponseDTO.class, studentId);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertNotNull(response.getBody().getId());
+        assertNotNull(response.getBody().getCreatedAt());
+        assertEquals(studentId, response.getBody().getId());
+        assertEquals(savedStudent.getEmail(), response.getBody().getEmail());
+        assertEquals(savedStudent.getCpf(), response.getBody().getCpf());
+        assertEquals(savedStudent.getName(), response.getBody().getName());
+        assertEquals(savedStudent.getBirthDate(), response.getBody().getBirthDate());
+
+    }
+
+
+    @Test
+    @DisplayName("Deve retornar 404 ResourceNotFoundException quando o ID não existir")
+    public void findById_ShouldReturnNotFound_WhenIdDoesNotExist(){
+
+        Long nonExistentId = 99L;
+
+        ResponseEntity< StandardError> response = testRestTemplate.getForEntity("/students/{id}", StandardError.class, nonExistentId);
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(404, response.getBody().getStatus());
+        assertEquals("Resource not found.", response.getBody().getError());
+        assertEquals("Student not found with Id " + nonExistentId + ".", response.getBody().getMessage());
+        assertEquals("/students/" + nonExistentId, response.getBody().getPath());
+
+    }
+
+    // create
     @Test
     @DisplayName("POST /students deve retornar 201 Created e persistir o aluno no banco quando os dados forem válidos")
     public void create_ShouldReturnCreated_WhenDataIsValid() {
@@ -77,12 +118,11 @@ public class StudentIntegrationTest {
         assertEquals("Business rule violation.", response.getBody().getError());
         assertEquals("Student already registered with CPF: " + duplicateRequest.getCpf(), response.getBody().getMessage());
         assertEquals("/students", response.getBody().getPath());
-
         assertEquals(1, studentRepository.count());
     }
 
-    // private helpers
 
+    // private helpers
     private Student studentSaved() {
      Student student = new Student();
         student.setName("José Rodrigo");
