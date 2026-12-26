@@ -17,6 +17,8 @@ import org.springframework.http.ResponseEntity;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import com.fasterxml.jackson.databind.JsonNode;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDate;
@@ -81,7 +83,35 @@ public class StudentIntegrationTest {
 
     }
 
-    // create
+    //findAll
+    @Test
+    @DisplayName("GET /students deve retonar 200 OK e uma página de cadastros")
+    public void findAll_ShouldReturnOkAndPageOfStudents() {
+
+        Student student1 = studentSaved();
+
+        Student student2 = new Student();
+        student2.setName("Ana Clara");
+        student2.setEmail("ana@gmail.com");
+        student2.setCpf("00675487099");
+        student2.setBirthDate(LocalDate.of(2000, 6, 12));
+        studentRepository.save(student2);
+
+        ResponseEntity<JsonNode> response = testRestTemplate.getForEntity("/students", JsonNode.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        JsonNode body = response.getBody();
+        assertNotNull(body);
+
+        assertEquals(2, body.get("totalElements").asInt());
+        assertEquals(10, body.get("size").asInt());
+        assertEquals(2, body.get("content").size());
+
+        assertEquals(student2.getName(), body.get("content").get(0).get("name").asText());
+        assertEquals(student1.getName(), body.get("content").get(1).get("name").asText());
+    }
+
+        // create
     @Test
     @DisplayName("POST /students deve retornar 201 Created e persistir o aluno no banco quando os dados forem válidos")
     public void create_ShouldReturnCreated_WhenDataIsValid() {
