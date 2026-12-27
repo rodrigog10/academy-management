@@ -167,8 +167,66 @@ import java.time.LocalDate;
 
     }
 
+        @Test
+        @DisplayName("PUT /students/{id} deve retornar 200 OK e atualizar um cadastro quando os dados estiverem corretos")
+        void update_ShouldReturnOkAndUpdateAExistentStudent_WhenDataIsValid() {
+            Student student = studentSaved();
+            Long studentId = student.getId();
+            StudentRequestDTO request = createStudentRequest();
+            request.setEmail("joserodrigo@gmail.com");
 
+            ResponseEntity<StudentResponseDTO> response = testRestTemplate.exchange("/students/{id}", HttpMethod.PUT, new HttpEntity<>(request),StudentResponseDTO.class, studentId);
 
+            Student studentSavedDb = studentRepository.findById(studentId).orElseThrow();
+
+            assertNotNull(response.getBody());
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(request.getEmail(), studentSavedDb.getEmail());
+            assertEquals(request.getName(), studentSavedDb.getName());
+            assertEquals(request.getCpf(), studentSavedDb.getCpf());
+            assertEquals(request.getBirthDate(), studentSavedDb.getBirthDate());
+
+            assertEquals(request.getName(), response.getBody().getName());
+            assertEquals(request.getEmail(), response.getBody().getEmail());
+            assertEquals(request.getCpf(), response.getBody().getCpf());
+            assertEquals(request.getBirthDate(), response.getBody().getBirthDate());
+            assertEquals(studentId, response.getBody().getId());
+            assertNotNull(response.getBody().getCreatedAt());
+    }
+
+    @Test
+    @DisplayName("PUT /students/{id} deve retornar 400 Bad Request quando CPF já estiverem cadastrados no banco de dados")
+    void update_ShouldReturnBadRequest_WhenCpfAlreadyExists (){
+
+        Student student1 = studentSaved();
+        Student student2 = new Student();
+        student2.setName("Ana Clara");
+        student2.setEmail("ana@gmail.com");
+        student2.setCpf("00675487099");
+        student2.setBirthDate(LocalDate.of(2000, 6, 12));
+
+        studentRepository.save(student2);
+
+        StudentRequestDTO requestToStudent2 = createStudentRequest();
+        requestToStudent2.setName("Ana Clara");
+        requestToStudent2.setEmail("ana@gmail.com");
+        requestToStudent2.setCpf("94159870066");
+        requestToStudent2.setBirthDate(LocalDate.of(2000, 6, 12));
+
+        ResponseEntity<StandardError> response = testRestTemplate.exchange("/students/{id}", HttpMethod.PUT, new HttpEntity<>(requestToStudent2), StandardError.class, student2.getId());
+
+        Student student2InDb = studentRepository.findById(student2.getId()).orElseThrow();
+
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals(400, response.getBody().getStatus());
+        assertEquals("Business rule violation.", response.getBody().getError());
+        assertEquals("CPF already registered for another student: " + student1.getCpf(), response.getBody().getMessage());
+        assertEquals("/students/" + student2.getId(), response.getBody().getPath());
+        assertEquals(2, studentRepository.count());
+
+        assertEquals("00675487099", student2InDb.getCpf());
+    }
     // private helpers
     private Student studentSaved() {
      Student student = new Student();
