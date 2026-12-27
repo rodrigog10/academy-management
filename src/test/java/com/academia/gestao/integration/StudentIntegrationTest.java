@@ -2,6 +2,7 @@ package com.academia.gestao.integration;
 
 import com.academia.gestao.domain.Student;
 import com.academia.gestao.repository.StudentRepository;
+import com.academia.gestao.requests.StudentPatchRequestDTO;
 import com.academia.gestao.requests.StudentRequestDTO;
 import com.academia.gestao.responses.StandardError;
 import com.academia.gestao.responses.StudentResponseDTO;
@@ -45,7 +46,7 @@ import java.time.LocalDate;
         studentRepository.deleteAll();
     }
 
-    // findById
+        //findById
     @Test
     @DisplayName("Deve retornar 200 OK e o cadastro quando o ID existir")
      void findById_ShouldReturnStudent_WhenIdExist(){
@@ -85,7 +86,7 @@ import java.time.LocalDate;
 
     }
 
-    //findAll
+        //findAll
     @Test
     @DisplayName("GET /students deve retonar 200 OK e uma página de cadastros")
      void findAll_ShouldReturnOkAndPageOfStudents() {
@@ -167,6 +168,7 @@ import java.time.LocalDate;
 
     }
 
+            //update
         @Test
         @DisplayName("PUT /students/{id} deve retornar 200 OK e atualizar um cadastro quando os dados estiverem corretos")
         void update_ShouldReturnOkAndUpdateAExistentStudent_WhenDataIsValid() {
@@ -227,6 +229,37 @@ import java.time.LocalDate;
 
         assertEquals("00675487099", student2InDb.getCpf());
     }
+
+    @Test
+    @DisplayName("PATCH /students/{id} deve retornar 200 Ok e atualizar parcialmente um cadastro")
+    void partialUpdate_ShouldReturnOk() {
+        Student student1 = studentSaved();
+        Long studentId = student1.getId();
+        StudentPatchRequestDTO request = new StudentPatchRequestDTO();
+        request.setEmail("joserodrigo@gmail.com");
+        request.setName("José Rodrigo Bispo");
+
+        ResponseEntity<StudentResponseDTO> response = testRestTemplate.exchange(
+                "/students/{id}", HttpMethod.PATCH, new HttpEntity<>(request), StudentResponseDTO.class, studentId);
+
+        Student studentSavedDb = studentRepository.findById(studentId).orElseThrow();
+
+        assertNotNull(response.getBody());
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(request.getEmail(), studentSavedDb.getEmail());
+        assertEquals(request.getName(), studentSavedDb.getName());
+
+        assertEquals(student1.getCpf(), studentSavedDb.getCpf());
+        assertEquals(student1.getBirthDate(), studentSavedDb.getBirthDate());
+        assertEquals(request.getName(), response.getBody().getName());
+        assertEquals(request.getEmail(), response.getBody().getEmail());
+        assertEquals(student1.getCpf(), response.getBody().getCpf());
+        assertEquals(student1.getBirthDate(), response.getBody().getBirthDate());
+
+        assertEquals(studentId, response.getBody().getId());
+        assertNotNull(response.getBody().getCreatedAt());
+    }
+
     // private helpers
     private Student studentSaved() {
      Student student = new Student();
