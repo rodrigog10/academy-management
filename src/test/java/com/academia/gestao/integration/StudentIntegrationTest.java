@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -26,7 +28,7 @@ import java.time.LocalDate;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 
-public class StudentIntegrationTest {
+ public class StudentIntegrationTest {
 
     @Autowired
     private TestRestTemplate testRestTemplate;
@@ -46,7 +48,7 @@ public class StudentIntegrationTest {
     // findById
     @Test
     @DisplayName("Deve retornar 200 OK e o cadastro quando o ID existir")
-    public void findById_ShouldReturnStudent_WhenIdExist(){
+     void findById_ShouldReturnStudent_WhenIdExist(){
 
         Student savedStudent = studentSaved();
         Long studentId = savedStudent.getId();
@@ -68,7 +70,7 @@ public class StudentIntegrationTest {
 
     @Test
     @DisplayName("Deve retornar 404 ResourceNotFoundException quando o ID não existir")
-    public void findById_ShouldReturnNotFound_WhenIdDoesNotExist(){
+     void findById_ShouldReturnNotFound_WhenIdDoesNotExist(){
 
         Long nonExistentId = 99L;
 
@@ -86,7 +88,7 @@ public class StudentIntegrationTest {
     //findAll
     @Test
     @DisplayName("GET /students deve retonar 200 OK e uma página de cadastros")
-    public void findAll_ShouldReturnOkAndPageOfStudents() {
+     void findAll_ShouldReturnOkAndPageOfStudents() {
 
         Student student1 = studentSaved();
 
@@ -114,7 +116,7 @@ public class StudentIntegrationTest {
         // create
     @Test
     @DisplayName("POST /students deve retornar 201 Created e persistir o aluno no banco quando os dados forem válidos")
-    public void create_ShouldReturnCreated_WhenDataIsValid() {
+     void create_ShouldReturnCreated_WhenDataIsValid() {
         StudentRequestDTO studentRequestDTO = createStudentRequest();
 
         ResponseEntity<StudentResponseDTO> response = testRestTemplate.postForEntity("/students", studentRequestDTO, StudentResponseDTO.class);
@@ -150,6 +152,21 @@ public class StudentIntegrationTest {
         assertEquals("/students", response.getBody().getPath());
         assertEquals(1, studentRepository.count());
     }
+
+    @Test
+    @DisplayName("DELETE /students/{id} deve retornar 204 No Content e deletar o cadastro quando o id existir no banco de dados")
+    void delete_ShouldReturnNoContentAndDeleteStudent_WhenIdExists() {
+        Student student1 = studentSaved();
+        Long studentId = student1.getId();
+
+        ResponseEntity<Void> response = testRestTemplate.exchange("/students/{id}", HttpMethod.DELETE, HttpEntity.EMPTY, Void.class, studentId);
+
+        assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+        assertTrue(studentRepository.findById(studentId).isEmpty());
+        assertEquals(0, studentRepository.count());
+
+    }
+
 
 
     // private helpers
