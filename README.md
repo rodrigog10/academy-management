@@ -9,7 +9,7 @@ API RESTful para gerenciamento de alunos de uma academia, desenvolvida com Java 
 - PostgreSQL e Flyway
 - MapStruct e Lombok
 - SpringDoc OpenAPI
-- JUnit 5, Mockito, MockMvc e JaCoCo
+- JUnit 5, Mockito, MockMvc, Testcontainers e JaCoCo
 - Docker Compose e Maven
 
 ## 🏗️ Arquitetura e recursos
@@ -19,7 +19,7 @@ API RESTful para gerenciamento de alunos de uma academia, desenvolvida com Java 
 - **Atualização parcial:** o `PATCH` aplica somente os campos informados e preserva as validações de negócio.
 - **Tratamento de erros:** respostas JSON padronizadas para validação, violações de regras de negócio e recursos não encontrados.
 - **Persistência versionada:** Flyway gerencia as migrações do schema do PostgreSQL.
-- **Testes de serviço e da camada Web:** testes unitários com JUnit/Mockito e testes de controller com `@WebMvcTest` e `MockMvc`.
+- **Testes automatizados e cobertura:** testes unitários de regra de negócio (`JUnit 5` + `Mockito`), testes *narrow* da camada Web (`@WebMvcTest` + `MockMvc`), testes de integração *broad* ponta a ponta (`@SpringBootTest` + `Testcontainers` com PostgreSQL real + `Flyway`) e verificação de cobertura com `JaCoCo`.
 
 ## 📌 Endpoints
 
@@ -51,3 +51,41 @@ Os endpoints de criação e atualização validam os dados recebidos. Em geral, 
    ```bash
    git clone https://github.com/rodrigog10/gestao-academia.git
    cd gestao-academia
+   ```
+
+2. Crie o arquivo `.env` na raiz do projeto com base no `.env.example`:
+
+   ```bash
+   POSTGRES_DB=gestao_academia
+   POSTGRES_USER=postgres
+   POSTGRES_PASSWORD=postgres
+   POSTGRES_PORT=5432
+   ```
+
+3. Suba o banco PostgreSQL com Docker Compose:
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. Execute a aplicação:
+
+   ```bash
+   ./mvnw spring-boot:run
+   ```
+
+   *(No Windows PowerShell, utilize `.\mvnw.cmd spring-boot:run`.)*
+
+5. Para rodar toda a suíte de testes e a verificação de cobertura do JaCoCo (requer Docker ativo para o Testcontainers):
+
+   ```bash
+   ./mvnw clean verify
+   ```
+
+## 🚀 Em andamento
+
+- [x] CRUD completo de alunos com validação, paginação, tratamento global de erros e Flyway
+- [x] Testes unitários (`StudentService`), *narrow* (`@WebMvcTest`) e *broad* (`@SpringBootTest` + `Testcontainers`) com `JaCoCo`
+- [ ] **Spring Security + JWT** *(em desenvolvimento na branch `feat/spring-security-jwt`)* — autenticação *stateless* com JWT, senhas com `BCrypt` e controle de acesso por perfil (`ADMIN` e `PROFESSOR`)
+- [ ] **CI/CD com GitHub Actions** — pipeline automatizado executando `mvn clean verify` a cada push/PR
+
